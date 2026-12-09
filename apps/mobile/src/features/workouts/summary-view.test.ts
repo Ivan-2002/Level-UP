@@ -426,21 +426,23 @@ describe("explainGap (server set XP vs the estimate saved at Finish)", () => {
 describe('avatarGrewLines (the summary\'s "Your avatar grew")', () => {
   const ZERO = { chest: 0, back: 0, shoulders: 0, arms: 0, core: 0, legs: 0 };
 
-  it("lists only the parts that grew at least 1 point, in body-part order, by name", () => {
+  it("lists every part that grew, however little, in body-part order, by name", () => {
     const lines = avatarGrewLines({
-      before: { ...ZERO, chest: 0.337, legs: 0.337, arms: 0.5 },
-      after: { ...ZERO, chest: 0.3469, legs: 0.362, arms: 0.5 },
+      before: { ...ZERO, chest: 0.337, legs: 0.169, arms: 0.5 },
+      after: { ...ZERO, chest: 0.3469, legs: 0.1769, arms: 0.5 },
     });
-    expect(lines.map((l) => l.name)).toEqual(["Legs"]); // chest +0.0099 isn't a point
+    // Legs +0.79 points: a second leg session the same day (the weekly dose saturates).
+    expect(lines.map((l) => l.name)).toEqual(["Chest", "Legs"]);
   });
 
-  it("counts exactly 1 point, which as a float subtraction is 0.00999…", () => {
-    expect(0.11 - 0.1).toBeLessThan(0.01);
-    expect(avatarGrewLines({ before: { ...ZERO, back: 0.1 }, after: { ...ZERO, back: 0.11 } })).toHaveLength(1);
+  it("compares whole ten-thousandths, so float noise never adds a row", () => {
+    expect(avatarGrewLines({ before: { ...ZERO, back: 0.1 }, after: { ...ZERO, back: 0.10004 } })).toEqual([]);
+    expect(avatarGrewLines({ before: { ...ZERO, back: 0.1 }, after: { ...ZERO, back: 0.1001 } })).toHaveLength(1);
   });
 
-  it("nothing when no part grew a point, or without the server's numbers", () => {
-    expect(avatarGrewLines({ before: { ...ZERO, legs: 0.852 }, after: { ...ZERO, legs: 0.857 } })).toEqual([]);
+  it("nothing when no part grew or one shrank, or without the server's numbers", () => {
+    expect(avatarGrewLines({ before: { ...ZERO, legs: 0.852 }, after: { ...ZERO, legs: 0.852 } })).toEqual([]);
+    expect(avatarGrewLines({ before: { ...ZERO, legs: 0.4 }, after: { ...ZERO, legs: 0.39 } })).toEqual([]);
     expect(avatarGrewLines(null)).toEqual([]);
   });
 

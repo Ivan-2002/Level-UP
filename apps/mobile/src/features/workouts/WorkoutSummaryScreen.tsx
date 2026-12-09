@@ -219,9 +219,10 @@ function XpCard({ summary, preview }: { summary: FinishSummary; preview: SavedPr
 }
 
 /**
- * "Your avatar grew": each part this workout grew by at least 1 point, by name, with a bar
- * from before (purple) to after (ice, the colour the level bar gives this workout's gain).
- * No numbers: it's the avatar's progress, not a body measurement. Nothing when no part grew.
+ * "Your avatar grew": each part this workout grew, by name, with a bar from before (purple)
+ * to after (ice, the colour the level bar gives this workout's gain); the gain is at least
+ * a few pixels wide, so a small one is still seen. No numbers: it's the avatar's progress,
+ * not a body measurement. Nothing when no part grew.
  */
 function AvatarGrew({ lines }: { lines: GrewLine[] }) {
   const styles = useStyles();
@@ -528,7 +529,8 @@ const useStyles = createStyles((t) => ({
     flexDirection: "row",
   },
   grewBefore: { height: 6, backgroundColor: t.colors.purple },
-  grewGained: { height: 6, backgroundColor: t.colors.ice },
+  // A second session of a part in a week may grow it under a point: keep that gain visible.
+  grewGained: { height: 6, minWidth: 4, backgroundColor: t.colors.ice },
   prCard: { padding: 0, gap: 0 },
   prRow: {
     flexDirection: "row",

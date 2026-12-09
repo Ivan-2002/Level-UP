@@ -319,17 +319,19 @@ export type GrewLine = {
 };
 
 /**
- * The parts this workout grew by at least 1 point (0.01 of development), in BODY_PARTS
- * order; none when nothing did (most single workouts on a well-trained part). Compared in
- * whole ten-thousandths (the server's rounding), so 0.10 → 0.11 counts: as floats it's
- * 0.00999…. The bars use the DRAWN size, so a bar moves as much as the avatar does.
+ * Every part this workout grew, however little, in BODY_PARTS order; none when nothing did
+ * (only warm-ups, flagged sets, or no workout sets at all). A second session of a part on
+ * the same day or week grows it less (the weekly dose saturates), and it is still listed:
+ * the player trained it, and it did grow. Compared in whole ten-thousandths (the server's
+ * rounding), so float noise never adds a row. The bars use the DRAWN size, so a bar moves
+ * as much as the avatar does.
  */
 export function avatarGrewLines(avatar: FinishSummary["avatar"]): GrewLine[] {
   if (!avatar) return [];
   return BODY_PARTS.flatMap((part) => {
     const before = avatar.before[part];
     const after = avatar.after[part];
-    if (Math.round(after * 10_000) - Math.round(before * 10_000) < 100) return [];
+    if (Math.round(after * 10_000) <= Math.round(before * 10_000)) return [];
     return [{ part, name: BODY_PART_NAMES[part], before: growth(before), after: growth(after), first: before === 0 }];
   });
 }
