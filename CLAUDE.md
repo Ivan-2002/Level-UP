@@ -17,6 +17,9 @@ I'm a software engineering student and this project is how I learn. Act as a sen
 - Keep Git commits small and meaningful.
 - **Test data:** Claude Code creates its own test accounts for screenshots and checks (e.g. `claude-<purpose>@test.com`) and stages them freely (`dev:grant-xp`, SQL). It never changes an existing account's data (`celebratedLevel`, grants, ledger rows, anything) without asking Ivan first.
 
+- **Avatar evidence:** every PR that changes the avatar's drawing re-runs `pnpm avatar:render` and commits `docs/images/avatar-standard.png` (the standard set from the real `Avatar` component, both themes, hero size and the 40 px crop; the render is byte-for-byte reproducible, so the image only changes when the drawing does).
+- **Screenshots for review** always go in the repo (`docs/images/`) or the PR, never only in a temporary folder.
+
 ## Stack (summary)
 
 - **Mobile:** React Native + Expo + TypeScript, Expo Router, TanStack Query (server data), Zustand (local state, e.g. active workout)

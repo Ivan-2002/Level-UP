@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@levelup/eslint-plugin": "workspace:*",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
@@ -64,7 +65,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "avatar:render": "jest -c jest.avatar-render.config.js"
   },
   "private": true,
   "jest": {
