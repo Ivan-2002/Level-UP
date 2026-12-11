@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { bodyPartSchema, levelFromXp, localDate } from "@levelup/shared";
 import { env } from "../config/env.js";
-import { devToolRefusal } from "../lib/dev-only.js";
+import { ACCOUNT_OWNER_OK_FLAG, accountRefusal, devToolRefusal } from "../lib/dev-only.js";
 import { now } from "../lib/clock.js";
 import { prisma } from "../lib/prisma.js";
 import * as developmentService from "../modules/progression/development.service.js";
@@ -21,6 +21,9 @@ import { developmentLine } from "./development-line.js";
 //     local today), each worth --sets hard sets. No XP: development only, to see a part grow
 //     (recent weeks) or shrink (--until months ago).
 //
+// It only changes Claude's own test accounts (claude-*@test.com) unless --account-owner-ok
+// is passed, after the account's owner agreed (accountRefusal, CLAUDE.md "Test data").
+//
 // It writes to the database in DATABASE_URL (the repo-root .env), and refuses to run when
 // NODE_ENV is production or DATABASE_URL isn't local (localhost, 127.0.0.1 or the Compose
 // service "db"). The app shows the change the next time it loads the profile or the avatar.
@@ -37,12 +40,19 @@ const USAGE = [
   "Usage:",
   "  pnpm --filter api dev:grant-xp <email> <amount>   (amount: a whole number from 1 to 10,000,000)",
   "  pnpm --filter api dev:grant-xp <email> --part <chest|back|shoulders|arms|core|legs> [--sets 12] [--weeks 26] [--until YYYY-MM-DD]",
+  `  Either form: <email> must be claude-*@test.com, or add ${ACCOUNT_OWNER_OK_FLAG} once the account's owner agreed.`,
 ].join("\n");
 
 const parsed = parseArgs({
   args: process.argv.slice(2),
   allowPositionals: true,
-  options: { part: { type: "string" }, sets: { type: "string" }, weeks: { type: "string" }, until: { type: "string" } },
+  options: {
+    part: { type: "string" },
+    sets: { type: "string" },
+    weeks: { type: "string" },
+    until: { type: "string" },
+    "account-owner-ok": { type: "boolean", default: false },
+  },
 });
 
 const xpArgs = z.tuple([z.string().email(), z.coerce.number().int().positive().max(10_000_000)]);
@@ -70,7 +80,7 @@ try {
     );
     console.log(developmentLine((await developmentService.avatarOf(userId)).development)); // XP alone grows nothing
   } else {
-    const args = trainingArgs.safeParse({ email: parsed.positionals[0], ...parsed.values });
+    const args = trainingArgs.safeParse({ email: parsed.positionals[0], ...parsed.values }); // drops unknown keys
     if (!args.success || parsed.positionals.length !== 1) throw new Error(USAGE);
     const { email, part, sets, weeks } = args.data;
     const userId = await userIdOf(email);
@@ -90,6 +100,8 @@ try {
 }
 
 async function userIdOf(email: string): Promise<string> {
+  const refusal = accountRefusal(email, parsed.values["account-owner-ok"]);
+  if (refusal) throw new Error(refusal);
   const userId = await usersService.userIdByEmail(email);
   if (!userId) throw new Error(`No account signed up with ${email}.`);
   return userId;

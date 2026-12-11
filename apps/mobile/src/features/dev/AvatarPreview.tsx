@@ -18,24 +18,12 @@ import { Chip } from "@/components/Chip";
 import { Text } from "@/components/Text";
 import { palettes, type ColorScheme } from "@/theme/tokens";
 import { createStyles, useTheme } from "@/theme/use-theme";
+import { PREVIEW_STAGES } from "./preview-stages";
 
 // The UI preview's Avatar section (development only): judge the stickman's shapes without
 // logging workouts. A slider per body part, a stage picker, the face's default and one
 // alternative per slot, the expression, both themes side by side, both sizes (40 px is the
 // head-and-shoulders crop), and the first 12 weeks of a real player.
-
-/**
- * The stages and their cumulative extras, as Milestone 6a's migration will insert them into
- * avatar_stage (docs/ARCHITECTURE.md). Here only to preview them; the app gets the real ones
- * from the API.
- */
-const PREVIEW_STAGES: { name: string; extras: string[] }[] = [
-  { name: "Rookie", extras: [] },
-  { name: "Regular", extras: ["wristbands"] },
-  { name: "Athlete", extras: ["wristbands", "outfit"] },
-  { name: "Champion", extras: ["wristbands", "outfit", "headband"] },
-  { name: "Legend", extras: ["wristbands", "outfit", "headband", "cape"] },
-];
 
 /**
  * The simulated intermediate (80 kg, 3×/week push/pull/legs) at the end of each of its first

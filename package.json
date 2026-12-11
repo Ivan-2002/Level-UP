@@ -7,6 +7,7 @@
     "db:down": "docker compose down",
     "dev:api": "pnpm --filter api dev",
     "dev:mobile": "pnpm --filter mobile start",
+    "avatar:render": "pnpm --filter mobile avatar:render",
     "typecheck": "pnpm -r --no-bail --no-sort --if-present run typecheck",
     "test": "pnpm -r --no-bail --no-sort --if-present run test",
     "lint": "pnpm -r --no-bail --no-sort --if-present run lint",
@@ -21,6 +22,7 @@
   "packageManager": "pnpm@12.18.0",
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@levelup/eslint-plugin": "workspace:*",
     "eslint": "^9.39.5",
     "prettier": "3.9.10",
     "simple-git-hooks": "^2.14.0",
