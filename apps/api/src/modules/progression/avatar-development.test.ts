@@ -269,8 +269,12 @@ describe("the Finish summary's avatar before/after", () => {
     const clientId = randomUUID();
     const day1 = await finish(user, "2026-10-05T17:00:00Z", [bench(4)], { clientId, syncedAt: "2026-10-08T09:00:00Z" });
 
-    // Evaluated at day 1: day 3's rows are later-dated, so "before" is the start.
-    expect(day1.summary.avatar!.before).toEqual(ZEROS);
+    // Evaluated at day 1: day 3's rows are later-dated, so "before" is the start: the
+    // player's base shape (Milestone 6d), which day 3's bench opened (chest) and which
+    // applies on any day; every other part starts at 0.
+    const starts = (await avatar(user)).startingShape;
+    expect(starts.chest!.start).toBeGreaterThan(0);
+    expect(day1.summary.avatar!.before).toEqual({ ...ZEROS, chest: starts.chest!.start });
     // And "after" is day 1 alone: what the same workout gives a fresh player on day 1.
     const fresh = await player();
     const alone = await finish(fresh, "2026-10-05T17:00:00Z", [bench(4)]);

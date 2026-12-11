@@ -8,7 +8,7 @@ import { prisma } from "../lib/prisma.js";
 import * as developmentService from "../modules/progression/development.service.js";
 import * as progressionService from "../modules/progression/progression.service.js";
 import * as usersService from "../modules/users/users.service.js";
-import { developmentLine } from "./development-line.js";
+import { developmentLine, startingShapeLine } from "./development-line.js";
 
 // DEVELOPMENT ONLY. Two ways to stage a test account without weeks of workouts:
 //
@@ -27,8 +27,9 @@ import { developmentLine } from "./development-line.js";
 // It writes to the database in DATABASE_URL (the repo-root .env), and refuses to run when
 // NODE_ENV is production or DATABASE_URL isn't local (localhost, 127.0.0.1 or the Compose
 // service "db"). The app shows the change the next time it loads the profile or the avatar.
-// After either grant it prints every body part's development as of the player's today: the
-// values GET /v1/avatar returns (the same service call), for phone checks without curl.
+// After either grant it prints every body part's development as of the player's today, and
+// each part's starting shape (its start, and whether its 14-day window is open): the values
+// GET /v1/avatar returns (the same service call), for phone checks without curl.
 
 const refusal = devToolRefusal(env);
 if (refusal) {
@@ -78,7 +79,7 @@ try {
     console.log(
       `Granted ${amount} XP to ${email}: ${total} XP in total, level ${levelBefore} -> ${levelFromXp(total)}.`,
     );
-    console.log(developmentLine((await developmentService.avatarOf(userId)).development)); // XP alone grows nothing
+    await printAvatar(userId); // XP alone grows nothing
   } else {
     const args = trainingArgs.safeParse({ email: parsed.positionals[0], ...parsed.values }); // drops unknown keys
     if (!args.success || parsed.positionals.length !== 1) throw new Error(USAGE);
@@ -90,13 +91,20 @@ try {
     console.log(
       `Granted ${part} training to ${email}: ${sets} hard sets a week for ${weeks} weeks, ${days[0]} to ${days.at(-1)}.`,
     );
-    console.log(developmentLine((await developmentService.avatarOf(userId)).development));
+    await printAvatar(userId);
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();
+}
+
+/** What GET /v1/avatar returns for the player now: development and each part's starting shape. */
+async function printAvatar(userId: string): Promise<void> {
+  const avatar = await developmentService.avatarOf(userId);
+  console.log(developmentLine(avatar.development));
+  console.log(startingShapeLine(avatar.startingShape, localDate(now(), await usersService.timeZoneOf(userId))));
 }
 
 async function userIdOf(email: string): Promise<string> {

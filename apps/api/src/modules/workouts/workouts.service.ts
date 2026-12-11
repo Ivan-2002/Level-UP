@@ -116,12 +116,16 @@ export async function finishWorkout(userId: string, input: FinishWorkoutInput): 
         })),
       });
 
-      await progressionService.awardSetXp(
-        tx,
-        userId,
-        setXpAwards(row, exercises, score.awardedXp, score.sets),
-        earnedOn,
-      );
+      const awards = setXpAwards(row, exercises, score.awardedXp, score.sets);
+      await progressionService.awardSetXp(tx, userId, awards, earnedOn);
+      // The starting shape: a part's first 14 days of lifts set where its development starts.
+      await progressionService.recordStartingShape(tx, userId, {
+        id: row.id,
+        day: earnedOn,
+        today: localDate(now(), timeZone),
+        xpBodyweightKg: score.xpBodyweightKg,
+        sets: startingShapeSets(row, exercises, awards, score.sets),
+      });
       // Rolls the weeks over and, if this workout meets this week's goal, pays the bonus.
       await weeklyGoalService.syncWeeklyGoal(tx, userId, {
         now: now(),
@@ -212,6 +216,27 @@ function setXpAwards(
   return saved.map((s, i) => ({ ...s, amount: awardedXp[i]!, stimulus: setStimulus(scored[i]!) }));
 }
 
+/** Each saved set (in the order logged) with what the starting shape needs: the lift, its scoring and its award. */
+function startingShapeSets(
+  row: repo.WorkoutDetailRow,
+  exercises: Map<string, Exercise>,
+  awards: ReturnType<typeof setXpAwards>,
+  scored: ScoredSet[],
+): progressionService.StartingShapeSet[] {
+  const saved = row.exercises.flatMap((we) =>
+    we.sets.map((s) => ({ set: s, exercise: exerciseOf(exercises, we.exerciseId) })),
+  );
+  return saved.map(({ set, exercise }, i) => ({
+    bodyPart: exercise.bodyPart,
+    reps: set.reps,
+    weightKg: Number(set.weightKg),
+    exercise,
+    scored: scored[i]!,
+    awardedXp: awards[i]!.amount,
+    stimulus: awards[i]!.stimulus,
+  }));
+}
+
 /** Rest times the PLAYER chose. If an exercise appears twice, the later choice wins. */
 function chosenRestTimes(input: FinishWorkoutInput) {
   const chosen = new Map<string, number>();
@@ -286,6 +311,7 @@ async function buildSummary(
     stage: await avatarService.stagesAt(levelFromXp(totalBefore), levelFromXp(totalBefore + total)),
     // Development just before and after, on the workout's day, in ledger order (repeats match).
     avatar: await developmentService.workoutDevelopment(userId, {
+      id: row.id,
       setIds: sets.map((s) => s.id),
       savedAt: row.createdAt,
       startedAt: row.startedAt,

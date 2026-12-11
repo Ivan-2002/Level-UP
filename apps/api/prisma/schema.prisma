@@ -34,6 +34,7 @@ model User {
   bodyweightReceipts BodyweightReceipt[]
   exercisePrefs      ExercisePreference[]
   xpEvents           XpEvent[]
+  bodyPartStarts     BodyPartStart[]
   weeklyGoals        WeeklyGoal[]
   achievements       UserAchievement[]
 
@@ -400,6 +401,29 @@ model XpEvent {
   @@index([userId, createdAt])
   @@index([userId, earnedOn]) // "this player's XP on this day" (the daily cap)
   @@map("xp_event")
+}
+
+// A body part's starting shape (Milestone 6d; docs/ARCHITECTURE.md, "Starting shape for
+// experienced lifters"): set from the player's best lifts in the part's first 14 days, then
+// frozen. APPEND-ONLY, like the XP ledger: one row each time a Finish opens a part's window
+// or raises its start. The part's start is its latest row; the start "as of" a moment is
+// the latest row recorded before it, so a workout's summary (before / after) reads the
+// same on every request. workoutId: the workout that recorded it (no foreign key, like
+// xp_event.sourceId: Milestone 7's edits recalculate a start without deleting history).
+model BodyPartStart {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bodyPart     BodyPart
+  start        Decimal  @db.Decimal(5, 4) // 0 to 0.5: a CHECK in the migration
+  windowEndsOn DateTime @db.Date // the last local day of the part's 14-day window
+  workoutId    String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  // A repeated Finish can't record a workout's start twice.
+  @@unique([userId, bodyPart, workoutId])
+  @@index([userId, bodyPart, createdAt]) // "the latest row per part, as of a moment"
+  @@map("body_part_start")
 }
 
 // One row per player per week (Monday to Sunday in their time zone), created lazily

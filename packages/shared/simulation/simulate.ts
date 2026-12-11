@@ -10,6 +10,7 @@ import {
 import { xpForLevel } from "../src/index.js";
 import { applyDailyCap, type DailyCapResult } from "../src/xp-limits.js";
 import { setStimulus } from "../src/development.js";
+import { strengthRatio } from "../src/starting-shape.js";
 import type { BodyPart } from "../src/workouts.js";
 import { SIM_EXERCISES } from "./exercises.js";
 import { WARM_UP_RAMP, type PlannedExercise, type Session, type SimPlayer } from "./players.js";
@@ -51,6 +52,8 @@ export type SimResult = {
   days: { day: number; xp: number }[];
   /** Each training day's growth stimulus per body part (setStimulus), dated by its local day: what development is walked from. */
   stimulus: { day: string; bodyPart: BodyPart; stimulus: number }[];
+  /** Each session's best strength ratio per body part (strengthRatio), dated: what the starting shape is set from. */
+  strength: { day: string; bodyPart: BodyPart; ratio: number }[];
 };
 
 /** Sign-up on a Monday morning (UTC), so the first week is a normal goal week, not a warm-up. */
@@ -104,6 +107,7 @@ export function simulate(
       firstWeekSessionXp: [],
       days: [],
       stimulus: [],
+      strength: [],
     },
     baselines: new Map(),
     histories: new Map(),
@@ -162,7 +166,7 @@ function playSession(state: SimState, week: number, day: number, strength: numbe
     xp: xpBodyweightOnDate(state.bodyweights, startedAt, { signedUpAt: SIGN_UP.toISOString() }),
     typed: bodyweightOnDate(state.bodyweights, startedAt),
   };
-  const { setXps, flagged, jumpCapped, beyondLimit, qualifies, stimulus } = scoreSession(
+  const { setXps, flagged, jumpCapped, beyondLimit, qualifies, stimulus, ratios } = scoreSession(
     session,
     strength,
     bodyweight,
@@ -177,6 +181,7 @@ function playSession(state: SimState, week: number, day: number, strength: numbe
   totals.days.push({ day, xp: dayXp });
   const localDay = startedAt.slice(0, 10); // the simulation plays in UTC
   for (const [bodyPart, value] of stimulus) totals.stimulus.push({ day: localDay, bodyPart, stimulus: value });
+  for (const [bodyPart, ratio] of ratios) totals.strength.push({ day: localDay, bodyPart, ratio });
   // One session a day, so nothing was awarded earlier that day.
   const capped = state.capDay(setXps);
   totals.flaggedSets += flagged;
@@ -248,6 +253,8 @@ function scoreSession(
   qualifies: boolean;
   /** The session's summed stimulus per body part. */
   stimulus: Map<BodyPart, number>;
+  /** The session's best strength ratio per body part (sets that count only). */
+  ratios: Map<BodyPart, number>;
 } {
   const sets: SessionSet[] = session.flatMap((planned) => {
     const set = setAtStrength(planned, strength);
@@ -283,6 +290,13 @@ function scoreSession(
     stimulus: score.sets.reduce((byPart, scored, i) => {
       const part = SIM_EXERCISES[sets[i]!.exerciseId as keyof typeof SIM_EXERCISES].bodyPart;
       return byPart.set(part, (byPart.get(part) ?? 0) + setStimulus(scored));
+    }, new Map<BodyPart, number>()),
+    ratios: score.sets.reduce((byPart, scored, i) => {
+      const set = sets[i]!;
+      const exercise = SIM_EXERCISES[set.exerciseId as keyof typeof SIM_EXERCISES];
+      const ratio = strengthRatio({ ...set, xpBodyweightKg: bodyweight.xp, exercise, scored });
+      if (ratio === null || scored.xp <= 0) return byPart;
+      return byPart.set(exercise.bodyPart, Math.max(byPart.get(exercise.bodyPart) ?? 0, ratio));
     }, new Map<BodyPart, number>()),
   };
 }

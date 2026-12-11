@@ -13,6 +13,7 @@ const avatar = (stage: AvatarStage | null): AvatarResponse => ({
   development: { chest: 0.3, back: 0, shoulders: 0, arms: 0.1, core: 0, legs: 0.56 },
   stamina: 0,
   lastTrainedOn: NO_DAYS,
+  startingShape: NO_DAYS,
 });
 
 describe("playerLook", () => {
