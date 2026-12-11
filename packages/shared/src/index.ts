@@ -22,6 +22,7 @@ export * from "./set-scoring.js";
 export * from "./levels.js";
 export * from "./avatar.js";
 export * from "./development.js";
+export * from "./starting-shape.js";
 
 /** Response of GET /health. */
 export type HealthResponse = {

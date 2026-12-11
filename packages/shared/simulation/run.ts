@@ -12,6 +12,9 @@ import {
   developmentRows,
   returningLegs,
 } from "./development.js";
+import { startingShapeRows } from "./starting-shape.js";
+import { STARTING_SHAPE } from "../src/starting-shape.js";
+import { BODY_PARTS } from "../src/workouts.js";
 
 // `pnpm --filter @levelup/shared sim`: prints the balance table as Markdown, ready to
 // paste into the decision log. Rerun it whenever an XP constant or rule changes.
@@ -110,3 +113,17 @@ console.log(
   `\nReturning player (a year on, a year off): legs ${back.atReturn.toFixed(3)} on return, ` +
     `${back.after17Weeks.toFixed(3)} after 17 weeks back, ${back.afterOneYearBack.toFixed(3)} after a year back.`,
 );
+
+// --- Starting shape (Milestone 6d) -----------------------------------------------------
+
+console.log(
+  `\nStarting shape: each part's start from its first ${STARTING_SHAPE.windowDays} days (best effective estimated 1RM ÷ bodyweight ` +
+    `against the part's benchmark; ${BODY_PARTS.map((p) => `${p} ${STARTING_SHAPE.benchmarks[p]}`).join(", ")}). ` +
+    `Untrained parts and parts with no set that counts: 0.\n`,
+);
+console.log(`| Player | ${BODY_PARTS.join(" | ")} |`);
+console.log(`| --- |${BODY_PARTS.map(() => " --- ").join("|")}|`);
+for (const player of SIM_PLAYERS) {
+  const rows = startingShapeRows(simulate(player, 4));
+  console.log(`| ${player.name} | ${rows.map((r) => r.start.toFixed(2)).join(" | ")} |`);
+}

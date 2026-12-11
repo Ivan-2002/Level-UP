@@ -38,6 +38,8 @@ export const developmentSchema = z.object({
 });
 export type DevelopmentValues = z.infer<typeof developmentSchema>;
 
+const partStartSchema = z.object({ start: z.number().min(0).max(0.5), windowEndsOn: z.string() });
+
 /** GET /v1/avatar: everything the avatar is drawn from, except the face (on the profile). */
 export const avatarResponseSchema = z.object({
   /** The player's stage (from their level), or null if no stage starts at or below it. */
@@ -56,6 +58,22 @@ export const avatarResponseSchema = z.object({
     core: z.string().nullable(),
     legs: z.string().nullable(),
   }),
+  /**
+   * Per body part, its starting shape (Milestone 6d): the start (0 to 0.5) and the last day
+   * of its 14-day window ("YYYY-MM-DD"), or null before the part is first trained. Home says
+   * "Setting your starting shape" while any window is open. Defaults to all null, so an
+   * avatar cached by an older app still reads.
+   */
+  startingShape: z
+    .object({
+      chest: partStartSchema.nullable(),
+      back: partStartSchema.nullable(),
+      shoulders: partStartSchema.nullable(),
+      arms: partStartSchema.nullable(),
+      core: partStartSchema.nullable(),
+      legs: partStartSchema.nullable(),
+    })
+    .default({ chest: null, back: null, shoulders: null, arms: null, core: null, legs: null }),
 });
 export type AvatarResponse = z.infer<typeof avatarResponseSchema>;
 

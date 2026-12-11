@@ -6,6 +6,8 @@ import { SIM_EXERCISES } from "./exercises.js";
 import { SIM_PLAYERS, type PlannedExercise, type SimPlayer } from "./players.js";
 import { sessionSetXp, simulate } from "./simulate.js";
 import { decayRow, developmentPlayers, developmentRows, returningLegs } from "./development.js";
+import { startingShapeRows } from "./starting-shape.js";
+import { STARTING_SHAPE } from "../src/starting-shape.js";
 
 // The simulation's numbers end up in the decision log, so the simulation itself is tested.
 // Expected values come from the shared rules (setXp, applyDailyCap), not re-done by hand:
@@ -206,5 +208,45 @@ describe("body-part development (Milestone 6, the tables in docs/ARCHITECTURE.md
     expect(decayRow(52).after).toBe(0);
     const back = returningLegs();
     expect(back.after17Weeks).toBeCloseTo(0.471, 3);
+  });
+});
+
+describe("starting shape (Milestone 6d, the plan's targets)", () => {
+  const player = (prefix: string) => SIM_PLAYERS.find((p) => p.name.startsWith(prefix))!;
+  const starts = (prefix: string) =>
+    Object.fromEntries(startingShapeRows(simulate(player(prefix), 4)).map((r) => [r.part, r]));
+
+  it("the benchmarks are the intermediate's own ratios, so it starts at 0.25 per trained part", () => {
+    const intermediate = starts("Intermediate");
+    for (const part of ["chest", "back", "shoulders", "arms", "legs"] as const) {
+      expect(intermediate[part]!.bestRatio!).toBeCloseTo(STARTING_SHAPE.benchmarks[part], 2);
+      expect(intermediate[part]!.start).toBeCloseTo(0.25, 2);
+    }
+    expect(intermediate.core!.start).toBe(0); // untrained
+  });
+
+  it("the advanced players start between 0.4 and 0.5 on every trained part", () => {
+    for (const prefix of ["Advanced (90", "Advanced (100"]) {
+      const rows = Object.values(starts(prefix)).filter((r) => r.bestRatio !== null);
+      for (const row of rows) {
+        expect(row.start).toBeGreaterThanOrEqual(0.4);
+        expect(row.start).toBeLessThanOrEqual(STARTING_SHAPE.max);
+      }
+    }
+  });
+
+  it("beginners and the heavy beginner start at (about) 0", () => {
+    for (const prefix of ["Beginner", "Heavy beginner"])
+      for (const row of Object.values(starts(prefix))) expect(row.start).toBeLessThan(0.01);
+  });
+
+  it("relative to bodyweight: the light 60 kg lifter starts like the intermediate", () => {
+    const light = starts("Light");
+    const intermediate = starts("Intermediate");
+    for (const part of Object.keys(light)) expect(light[part]!.start).toBeCloseTo(intermediate[part]!.start, 1);
+  });
+
+  it("the bodyweight-only player starts between 0 and 0.3", () => {
+    for (const row of Object.values(starts("Bodyweight-only"))) expect(row.start).toBeLessThanOrEqual(0.31);
   });
 });
