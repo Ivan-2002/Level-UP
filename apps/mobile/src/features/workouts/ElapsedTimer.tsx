@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+// React Native's own Text on purpose: the timer often sits INSIDE another text ("Push day ·
+// 12:04 · 3 sets"), and nested native text inherits its parent's font and colour, where our
+// Text would reset them to the body style.
+// eslint-disable-next-line no-restricted-imports -- nested text must inherit its parent's style
 import { Text, type TextStyle } from "react-native";
 import { formatElapsed } from "./format";
 

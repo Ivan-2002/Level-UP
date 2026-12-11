@@ -1,0 +1,16 @@
+{
+  "name": "@levelup/eslint-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Lint rules for LevelUp's own conventions, used by every package's ESLint config.",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "vitest": "^5.1.0"
+  }
+}
