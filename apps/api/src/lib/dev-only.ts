@@ -20,3 +20,23 @@ export function devToolRefusal(env: { NODE_ENV: string; DATABASE_URL: string }):
   }
   return null;
 }
+
+/** Accounts Claude Code creates for its own checks and screenshots (CLAUDE.md, "Test data"). */
+export const TEST_ACCOUNT_EMAIL = /^claude-[^@\s]+@test\.com$/i;
+
+/** The flag a dev tool needs to change any other account: its owner has agreed. */
+export const ACCOUNT_OWNER_OK_FLAG = "--account-owner-ok";
+
+/**
+ * Why a dev tool must not change this account, or null when it may. A dev tool writes
+ * straight to an account's data (XP, ledger rows, training), so it only touches the
+ * claude-*@test.com accounts made for checks, unless the account's owner said yes and the
+ * caller passes --account-owner-ok. A rule in prose was not enough: this makes it a check.
+ */
+export function accountRefusal(email: string, ownerOk: boolean): string | null {
+  if (ownerOk || TEST_ACCOUNT_EMAIL.test(email)) return null;
+  return (
+    `Refused: ${email} isn't a test account (claude-*@test.com). Dev tools change an account's data, ` +
+    `so a real account needs its owner's OK first; once they've agreed, pass ${ACCOUNT_OWNER_OK_FLAG}.`
+  );
+}
