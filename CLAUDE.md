@@ -45,7 +45,7 @@ I'm a software engineering student and this project is how I learn. Act as a sen
 - Prettier is enforced (`printWidth` 120): `pnpm format` writes it, `pnpm format:check` runs in CI and `pnpm check`. `.git-blame-ignore-revs` hides the format commit from `git blame`.
 - Milestone 6 (stickman avatar) is planned and reviewed: the rules are in `docs/ARCHITECTURE.md` ("Avatar prototype"; roadmap for the phases). Order: 6b drawing and preview, 6a rules + API + simulation, 6c Home and level-up, 6d starting shape, 6e face picker.
 - 6b (drawing and preview, PR #11) and 6a (rules, API and simulation, PR #14) are merged: `xp_event.stimulus`, `GET /v1/avatar`, the summary's `avatar.before/after`, the development tables in `pnpm --filter @levelup/shared sim`, and `pnpm --filter api dev:grant-xp <email> --part legs` for backdated training (it prints the development `GET /v1/avatar` returns).
-- 6c (Home hero, level-up stage reveal, the summary's "Your avatar grew", `growth()` moved into `drawnDevelopment`) is on `feat/avatar-home-levelup`. Remaining: the roadmap's three checks on a phone.
+- 6c (Home hero, level-up stage reveal, the summary's "Your avatar grew", `growth()` moved into `drawnDevelopment`) is merged (PR #15), checked on a phone.
 - A pre-commit hook (`simple-git-hooks`) runs `pnpm typecheck && pnpm lint`; tests run in CI and `pnpm check`.
 
 See the roadmap in `docs/ARCHITECTURE.md`.
