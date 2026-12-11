@@ -13,6 +13,10 @@ import {
   type BodyweightEntry,
   XP_SOURCES_UNDER_DAILY_CAP,
   localDate,
+  nextPartStart,
+  strengthRatio,
+  type PartStart,
+  type StrengthSet,
 } from "@levelup/shared";
 import { randomUUID } from "node:crypto";
 import type { XpHeldBackReason } from "../../generated/prisma/client.js";
@@ -22,6 +26,7 @@ import { devToolRefusal } from "../../lib/dev-only.js";
 import { prisma, type Db } from "../../lib/prisma.js";
 import * as usersService from "../users/users.service.js";
 import * as repo from "./progression.repository.js";
+import * as startsRepo from "./starting-shape.repository.js";
 
 // The XP ledger, and the only module that works out XP. The RULES are pure functions in
 // @levelup/shared (scoreSessionSets and friends); this module feeds them the player's data
@@ -54,6 +59,8 @@ export type WorkoutScore = {
   heldBack: { amount: number; reason: XpHeldBackReason } | null;
   /** The real bodyweight in effect that day (lifted kg, PRs, the summary). */
   bodyweightKg: number;
+  /** The XP bodyweight the sets were scored with (xpBodyweightOnDate): the starting shape's too. */
+  xpBodyweightKg: number;
 };
 
 /**
@@ -75,11 +82,12 @@ export async function scoreWorkout(db: Db, userId: string, workout: WorkoutToSco
 
   const history = historiesFrom(bodyweights, workout.pastSessions, workout.exercises, date);
 
+  const xpBodyweightKg = xpBodyweightOnDate(receipts, date, { signedUpAt });
   const score = scoreSessionSets({
     sets: workout.sets,
     exercises: workout.exercises,
     history,
-    bodyweight: { xp: xpBodyweightOnDate(receipts, date, { signedUpAt }), typed },
+    bodyweight: { xp: xpBodyweightKg, typed },
   });
   const setXp = score.sets.map((s) => s.xp);
   const scored = setXp.reduce((a, b) => a + b, 0);
@@ -90,6 +98,7 @@ export async function scoreWorkout(db: Db, userId: string, workout: WorkoutToSco
       awardedXp: setXp.map(() => 0),
       heldBack: heldBack(scored, "too_old"),
       bodyweightKg: typed,
+      xpBodyweightKg,
     };
   }
   const dayXpBefore = await repo.sumXpOnDay(db, userId, workout.earnedOn, XP_SOURCES_UNDER_DAILY_CAP);
@@ -99,6 +108,7 @@ export async function scoreWorkout(db: Db, userId: string, workout: WorkoutToSco
     awardedXp: capped.awarded,
     heldBack: heldBack(capped.heldBack, "daily_cap"),
     bodyweightKg: typed,
+    xpBodyweightKg,
   };
 }
 
@@ -145,6 +155,51 @@ function historiesFrom(
     histories.set(exerciseId, exerciseXpHistory(past, exercise, date));
   }
   return histories;
+}
+
+/** One set of a finished workout, as the starting shape needs it. */
+export type StartingShapeSet = Omit<StrengthSet, "xpBodyweightKg"> & {
+  bodyPart: BodyPart;
+  /** The XP the ledger recorded for it (after the 14-day rule and the daily cap). */
+  awardedXp: number;
+  stimulus: number;
+};
+
+/**
+ * The starting shape after one workout (docs/ARCHITECTURE.md, "Starting shape for
+ * experienced lifters"), inside the Finish transaction, after the set XP is recorded. For
+ * every part the workout trained: the window opens with its first workout, the start rises
+ * while the window is open (on the player's local `today`), and is frozen after. Only sets
+ * that earned XP count, like growth (a workout synced too late, or past the daily ceiling,
+ * changes nothing); flagged and jump-capped sets never count (strengthRatio), and dev_grant
+ * rows aren't sets at all. Records a row only for a part whose start opened or rose.
+ */
+export async function recordStartingShape(
+  db: Db,
+  userId: string,
+  workout: { id: string; day: string; today: string; xpBodyweightKg: number; sets: StartingShapeSet[] },
+): Promise<void> {
+  const earning = workout.sets.filter((s) => s.awardedXp > 0);
+  const parts = [...new Set(earning.map((s) => s.bodyPart))];
+  if (parts.length === 0) return;
+  const current = await startsRepo.latestStarts(db, userId);
+  const changed: { bodyPart: BodyPart; start: PartStart }[] = [];
+  for (const part of parts) {
+    const sets = earning.filter((s) => s.bodyPart === part);
+    const ratios = sets
+      .map((s) => strengthRatio({ ...s, xpBodyweightKg: workout.xpBodyweightKg }))
+      .filter((r): r is number => r !== null);
+    const next = nextPartStart({
+      part,
+      current: current[part],
+      day: workout.day,
+      today: workout.today,
+      trained: sets.some((s) => s.stimulus > 0),
+      bestRatio: ratios.length > 0 ? Math.max(...ratios) : null,
+    });
+    if (next) changed.push({ bodyPart: part, start: next });
+  }
+  await startsRepo.insertStarts(db, userId, workout.id, changed);
 }
 
 /** One set's award: its XP after the day's limits, its body part, and its growth stimulus (setStimulus). */
